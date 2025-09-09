@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Room</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { 
+            background: linear-gradient(270deg, #050218, #0f072c, #200f49, #080324);
+            background-size: 600% 600%;
+            animation: gradientAnimation 20s ease infinite;
+            font-family: 'Inter', sans-serif;
+        }
+        @keyframes gradientAnimation { 
+            0% { background-position: 0% 50%; } 
+            50% { background-position: 100% 50%; } 
+            100% { background-position: 0% 50%; } 
+        }
+        ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); } ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 4px; }
+        .glass-card { background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.2); }
+        .message-bubble img { max-width: 300px; border-radius: 0.75rem; cursor: pointer; }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="text-gray-200 h-screen w-screen flex p-4 gap-4">
+
+    <!-- Sidebar for Presence -->
+    <aside id="sidebar" class="w-1/4 lg:w-1/5 h-full glass-card rounded-2xl p-4 flex flex-col space-y-4 overflow-y-auto">
+        <div>
+            <h3 class="font-bold text-lg mb-2 text-white border-b border-white/20 pb-2">Active Rooms</h3>
+            <ul id="rooms-list" class="space-y-1 text-gray-300"><li>Connecting...</li></ul>
+        </div>
+        <div>
+            <h3 class="font-bold text-lg mb-2 text-white border-b border-white/20 pb-2">Online Users</h3>
+            <ul id="users-list" class="space-y-1 text-gray-300"><li>Connecting...</li></ul>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="w-3/4 lg:w-4/5 h-full flex items-center justify-center">
+        <!-- Login Screen -->
+        <div id="login-screen" class="w-full max-w-md p-8 space-y-6 glass-card rounded-2xl shadow-2xl">
+            <h2 class="text-3xl font-bold text-center text-white">Join Chat Room</h2>
+            <form id="login-form" class="space-y-4">
+                <input id="username" type="text" required class="w-full px-4 py-3 bg-gray-700/50 border border-gray-600 rounded-lg focus:ring-4 focus:ring-blue-500/50 focus:outline-none transition" placeholder="Enter your username">
+                <input id="room" type="text" required class="w-full px-4 py-3 bg-gray-700/50 border border-gray-600 rounded-lg focus:ring-4 focus:ring-blue-500/50 focus:outline-none transition" placeholder="Enter room name">
+                <button type="submit" class="w-full py-3 font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-500/50 transition duration-300">Join</button>
+            </form>
+        </div>
+
+        <!-- Chat Screen -->
+        <div id="chat-screen" class="hidden flex flex-col w-full h-full glass-card rounded-2xl shadow-2xl overflow-hidden">
+            <header class="flex items-center justify-between p-4 border-b border-gray-700/50">
+                <h1 class="text-xl font-bold" id="room-name-display"></h1>
+                <button id="logout-btn" class="px-4 py-2 text-sm font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700 transition">Logout</button>
+            </header>
+            <div id="messages-container" class="flex-1 p-4 space-y-4 overflow-y-auto"></div>
+            <form id="message-form" class="p-4 border-t border-gray-700/50 flex items-center space-x-2">
+                <input id="image-input" type="file" accept="image/*" class="hidden">
+                <label for="image-input" class="p-3 bg-gray-600 rounded-full hover:bg-gray-700 cursor-pointer transition" title="Send Image">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                </label>
+                <input id="message-input" type="text" placeholder="Type your message..." class="flex-1 w-full px-4 py-3 bg-gray-700/50 border border-gray-600 rounded-lg focus:ring-4 focus:ring-blue-500/50 focus:outline-none transition" autocomplete="off">
+                <button type="submit" class="p-3 bg-blue-600 rounded-full hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-500/50 transition" title="Send Message">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                </button>
+            </form>
+        </div>
+    </main>
+    
+    <div class="fixed bottom-4 right-4 text-xs text-gray-400 opacity-50">Created by Bosilu Pupulewela</div>
+
+    <script>
+        // --- DOM Elements ---
+        const DOM = {
+            loginScreen: document.getElementById('login-screen'),
+            chatScreen: document.getElementById('chat-screen'),
+            loginForm: document.getElementById('login-form'),
+            messageForm: document.getElementById('message-form'),
+            usernameInput: document.getElementById('username'),
+            roomInput: document.getElementById('room'),
+            roomNameDisplay: document.getElementById('room-name-display'),
+            messagesContainer: document.getElementById('messages-container'),
+            messageInput: document.getElementById('message-input'),
+            logoutBtn: document.getElementById('logout-btn'),
+            roomsList: document.getElementById('rooms-list'),
+            usersList: document.getElementById('users-list'),
+            imageInput: document.getElementById('image-input'),
+        };
+
+        // --- App State ---
+        let websocket = null;
+        let username = '';
+        let room = '';
+
+        // --- WebSocket Communication ---
+        function sendWebSocketMessage(payload) {
+            if (websocket && websocket.readyState === WebSocket.OPEN) {
+                websocket.send(JSON.stringify(payload));
+            }
+        }
+
+        // --- Event Handlers ---
+        function handleLogin(e) {
+            e.preventDefault();
+            username = DOM.usernameInput.value.trim();
+            room = DOM.roomInput.value.trim();
+            if (!username || !room) {
+                alert('Username and room are required.');
+                return;
+            }
+            // *** THIS IS THE CORRECTED PART ***
+            // Send the registration data in the format the server expects.
+            sendWebSocketMessage({
+                type: 'register',
+                username: username,
+                room: room
+            });
+        }
+        
+        function handleTextMessage(e) {
+            e.preventDefault();
+            const messageText = DOM.messageInput.value.trim();
+            if (messageText) {
+                sendWebSocketMessage({ type: 'message', message: messageText });
+                DOM.messageInput.value = '';
+            }
+        }
+
+        function handleImageUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                sendWebSocketMessage({ type: 'image', message: event.target.result });
+            };
+            reader.readAsDataURL(file);
+            DOM.imageInput.value = ''; // Reset file input
+        }
+
+        function handleLogout() {
+            if (websocket) {
+                websocket.close();
+            }
+        }
+
+        // --- UI Updates ---
+        function addMessageToUI(data) {
+            const isOwnMessage = data.username === username;
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `flex ${isOwnMessage ? 'justify-end' : 'justify-start'}`;
+            
+            const bubble = document.createElement('div');
+            bubble.className = `message-bubble p-3 rounded-xl max-w-xs md:max-w-md ${isOwnMessage ? 'bg-blue-600 text-white' : 'bg-gray-600'}`;
+            
+            const senderSpan = document.createElement('span');
+            senderSpan.className = 'block text-xs font-bold mb-1 opacity-80';
+            senderSpan.textContent = isOwnMessage ? 'You' : data.username;
+            bubble.appendChild(senderSpan);
+
+            if (data.subtype === 'image') {
+                const img = document.createElement('img');
+                img.src = data.message;
+                img.onclick = () => window.open(data.message, '_blank');
+                bubble.appendChild(img);
+            } else {
+                const p = document.createElement('p');
+                p.textContent = data.message;
+                p.className = "whitespace-pre-wrap";
+                bubble.appendChild(p);
+            }
+            
+            messageDiv.appendChild(bubble);
+            DOM.messagesContainer.appendChild(messageDiv);
+            DOM.messagesContainer.scrollTop = DOM.messagesContainer.scrollHeight;
+        }
+
+        function addSystemMessage(message) {
+             const div = document.createElement('div');
+             div.className = 'text-center text-gray-400 text-sm my-2 italic';
+             div.textContent = message;
+             DOM.messagesContainer.appendChild(div);
+             DOM.messagesContainer.scrollTop = DOM.messagesContainer.scrollHeight;
+        }
+
+        function updatePresenceUI({ rooms, users }) {
+            DOM.roomsList.innerHTML = rooms.length > 0 ? rooms.map(r => `<li># ${r}</li>`).join('') : '<li>No active rooms</li>';
+            DOM.usersList.innerHTML = users.length > 0 ? users.map(u => `<li>${u}</li>`).join('') : '<li>No users online</li>';
+        }
+
+        // --- WebSocket Event Listeners ---
+        function handleServerMessage(event) {
+            const data = JSON.parse(event.data);
+            switch (data.type) {
+                case 'register_ok':
+                    DOM.loginScreen.classList.add('hidden');
+                    DOM.chatScreen.classList.remove('hidden');
+                    DOM.roomNameDisplay.textContent = `Room: ${room}`;
+                    addSystemMessage(data.message);
+                    break;
+                case 'error':
+                    alert(`Error: ${data.message}`);
+                    break;
+                case 'chat':
+                    addMessageToUI(data);
+                    break;
+                case 'message': // For system messages and history
+                     addSystemMessage(data.message);
+                    break;
+                case 'presence_update':
+                    updatePresenceUI(data.data);
+                    break;
+            }
+        }
+
+        function connect() {
+            websocket = new WebSocket('ws://localhost:2024');
+            websocket.onopen = () => console.log('Connected to server.');
+            websocket.onmessage = handleServerMessage;
+            websocket.onclose = () => {
+                console.log('Disconnected from server.');
+                DOM.loginScreen.classList.remove('hidden');
+                DOM.chatScreen.classList.add('hidden');
+                updatePresenceUI({ rooms: [], users: []});
+                DOM.messagesContainer.innerHTML = '';
+            };
+            websocket.onerror = (err) => {
+                console.error('WebSocket Error:', err);
+                alert("Could not connect to the server. Please ensure it's running and try refreshing the page.");
+            };
+        }
+
+        // --- Initial Setup ---
+        DOM.loginForm.addEventListener('submit', handleLogin);
+        DOM.messageForm.addEventListener('submit', handleTextMessage);
+        DOM.imageInput.addEventListener('change', handleImageUpload);
+        DOM.logoutBtn.addEventListener('click', handleLogout);
+        
+        connect();
+    </script>
+</body>
+</html>
